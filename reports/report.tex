@@ -1,0 +1,238 @@
+%% Template for ENG 401 reports
+%% by Robin Turner
+%% Adapted from the IEEE peer review template
+
+%
+% note that the "draftcls" or "draftclsnofoot", not "draft", option
+% should be used if it is desired that the figures are to be displayed in
+% draft mode.
+
+\documentclass[peerreview]{IEEEtran}
+\usepackage{cite} % Tidies up citation numbers.
+\usepackage{url} % Provides better formatting of URLs.
+\usepackage[utf8]{inputenc} % Allows Turkish characters.
+\usepackage{
+    booktabs
+} % Allows the use of \toprule, \midrule and \bottomrule in tables for horizontal lines
+\usepackage{graphicx}
+\usepackage{listings} % For including code snippets
+\usepackage{minted}
+\usepackage{amsmath, amssymb}
+
+\lstset{ language=Python, basicstyle=\ttfamily\small, breaklines=true, showstringspaces=false,
+commentstyle=
+\color{gray}
+\ttfamily, keywordstyle=
+\color{blue}
+\ttfamily, stringstyle=
+\color{red}
+\ttfamily, frame=single, framesep=5pt, rulesep=0pt, xleftmargin=0.75in, xrightmargin=0.75in,
+numbers=left, numberstyle=\tiny
+\color{gray}
+, numbersep=5pt, tabsize=4, captionpos=b, abovecaptionskip=0pt, belowcaptionskip=0pt,
+breakatwhitespace=false, breakindent=20pt, postbreak=\mbox{\color{red}
+\tiny$\hookrightarrow$ } }
+
+\hyphenation{op-tical net-works semi-conduc-tor} % Corrects some bad hyphenation
+
+\begin{document}
+    %\begin{titlepage}
+    % paper title
+    % can use linebreaks \ within to get better formatting as desired
+    \title{Eigenfaces and Singular Value Decomposition}
+
+    % author names and affiliations
+
+    \author{Group 1 \\ Institut Teknologi Bandung\\ }
+    \date{July 7, 2025}
+
+    % make the title area
+    \maketitle
+    \tableofcontents
+    \listoffigures \listoftables
+    %\end{titlepage}
+
+    \IEEEpeerreviewmaketitle
+    \begin{abstract}
+        Digital images of faces are high-dimensional, posing challenges for face
+        recognition due to the curse of dimensionality and the computational
+        cost of storing and comparing high-resolution images. This project aims to
+        find a compact representation of faces using Eigenfaces, a set of basis
+        images derived from Singular Value Decomposition (SVD). The objective is
+        twofold: to capture principal modes of variation while discarding noise,
+        and to demonstrate the utility of this compressed "face space" for reliable
+        individual classification and high-fidelity image reconstruction.
+    \end{abstract}
+
+    \section{Introduction}
+    This mini-project focuses on demonstrating that a small set of principal components,
+    known as eigenfaces, can retain sufficient information for effective face recognition.
+    The scope of this project involves using the AT\&T dataset, specifically 6 subjects
+    with 8 images each (totaling 48 faces). The dataset is split into 4 training
+    and 4 testing images per subject. The analysis is performed for two ranks,
+    $k=12$ and $k=24$. The outputs include a 3-page PDF report, a reproducible
+    script, and a short video.
+
+    \section{Method}
+    The Eigenfaces method, based on Singular Value Decomposition (SVD), is implemented
+    to address the challenges of high-dimensional face data. The solution
+    involves the following steps:
+    \begin{enumerate}
+        \item \textbf{Image Flattening:} Each 92x112 grayscale image is
+            flattened into a 10304-dimensional vector
+            $x_{i}\in \mathbb{R}^{10304}$.
+
+        \item \textbf{Mean-Centering:} A mean face $\mu$ is computed from the
+            training images, and all image vectors are mean-centered by subtracting
+            the mean face: $X_{c}= [x_{i}- \mu]$.
+
+        \item \textbf{Singular Value Decomposition (SVD):} The thin SVD of the
+            centered data matrix $X_{c}^{T}$ is computed using `numpy.linalg.svd`
+            with `full\_matrices=False`, yielding $U$, $S$, and $V^{T}$.
+
+        \item \textbf{Eigenface Selection and Projection:} For specified ranks
+            $k$ (12 and 24), the first $k$ eigenfaces (columns of $U$, denoted as
+            $U_{k}$) are retained. New images are projected into this reduced-dimensional
+            "face space" using the rule $z = U_{k}^{T}(x - \mu)$.
+
+        \item \textbf{Nearest Neighbor Classification:} Test images are
+            classified by finding their nearest neighbor (using Euclidean distance)
+            in the projected training set.
+
+        \item \textbf{Accuracy Computation:} The overall recognition accuracy is
+            computed for both $k$ values (12 and 24).
+
+        \item \textbf{Image Reconstruction:} One sample image is reconstructed
+            for each $k$ value using the formula
+            $\hat{x}= U_{k}U_{k}^{T}(x - \mu) + \mu$.
+    \end{enumerate}
+
+    This section details the individual functions and their roles in the
+    Eigenfaces implementation.
+
+    \subsection{`load\_images(path)` Function}
+    This function is responsible for loading the image data from the specified
+    directory. It recursively walks through the directory structure, identifies
+    PGM image files, flattens each image into a one-dimensional NumPy array, and
+    extracts the subject label from the parent directory name. This process converts
+    the raw image data into a format suitable for numerical processing.
+
+    \subsection{`split\_data(images, labels, train\_size, test\_size)` Function}
+    This function partitions the loaded image dataset into training and testing sets.
+    It ensures that the data split is performed on a per-subject basis, meaning a
+    specified number of images from each subject are allocated for training, and
+    the remaining for testing. This approach is crucial for evaluating the model's
+    generalization capability on unseen images of known subjects.
+
+    \subsection{`nearest\_neighbor(projections, test\_projection)` Function}
+    This utility function implements the nearest neighbor classification logic.
+    Given a set of training data `projections` (images transformed into the Eigenface
+    space) and a `test\_projection` of an unknown image, it calculates the Euclidean
+    distance between the test image and all training images. The function then
+    returns the index of the training image that is closest to the test image, effectively
+    identifying the most similar known face.
+
+    \subsection{`main()` Function}
+    This is the orchestrating function that ties together all components of the Eigenfaces
+    algorithm. Its primary responsibilities include:
+    \begin{itemize}
+        \item \textbf{Data Loading and Preparation:} It initiates the image
+            loading process using `load\_images` and then splits the data into
+            training and testing sets using `split\_data`. It also filters subjects
+            based on predefined constants.
+
+        \item \textbf{Mean Face Calculation and Centering:} The mean face of the
+            training dataset is computed, and all training and testing images are
+            centered by subtracting this mean face. This step is essential for
+            SVD, as it operates on zero-mean data.
+
+        \item \textbf{Singular Value Decomposition (SVD):} The SVD is performed
+            on the centered training data. This decomposes the data matrix into three
+            components: $U$ (left singular vectors, which are the eigenfaces),
+            $S$ (singular values), and $V^{T}$ (right singular vectors). The `full\_matrices=False`
+            argument ensures that only the economically sized SVD is computed.
+
+        \item \textbf{Eigenface Selection and Projection:} For each specified `k`
+            value (12 and 24), the function selects the top `k` eigenfaces from the
+            $U$ matrix. Both the centered training and testing images are then
+            projected onto this reduced-dimensional space defined by the
+            selected eigenfaces.
+
+        \item \textbf{Accuracy Evaluation:} It iterates through the projected
+            test images, uses the `nearest\_neighbor` function to find the closest
+            training image, and compares the predicted label with the actual
+            label to calculate the recognition accuracy for each `k` value.
+
+        \item \textbf{Image Reconstruction:} For demonstration purposes, one test
+            image is reconstructed for each `k` value. This involves projecting
+            the image onto the Eigenface space and then projecting it back to
+            the original image space, adding the mean face back to obtain the reconstructed
+            image. This visually illustrates the information retained at
+            different levels of dimensionality reduction.
+
+        \item \textbf{Visualization and Saving Results:} The function generates
+            and saves plots of the first 6 eigenfaces and the reconstructed
+            images, allowing for visual inspection of the algorithm's output.
+    \end{itemize}
+
+    \section{Results and Discussion}
+    The implementation yielded the following accuracy results for face
+    recognition:
+    \begin{itemize}
+        \item Accuracy for $k=12$: 1.00
+
+        \item Accuracy for $k=24$: 0.96
+    \end{itemize}
+    These results indicate that using a reduced number of eigenfaces (12 or 24) can
+    achieve high accuracy in face recognition, demonstrating the effectiveness
+    of SVD in capturing essential facial features while reducing dimensionality.
+
+    The following figures illustrate the eigenfaces and the reconstruction
+    quality:
+    \begin{figure}[!h]
+        \centering
+        \includegraphics[width=0.8\columnwidth]{images/eigenfaces.png}
+        \caption{First 6 Eigenfaces.}
+        \label{fig:eigenfaces}
+    \end{figure}
+
+    \begin{figure}[!h]
+        \centering
+        \includegraphics[width=0.8\columnwidth]{images/reconstruction_k12.png}
+        \caption{Original vs. Reconstructed Image $(k=12)$.}
+        \label{fig:reconstruction_k12}
+    \end{figure}
+
+    \begin{figure}[!h]
+        \centering
+        \includegraphics[width=0.8\columnwidth]{images/reconstruction_k24.png}
+        \caption{Original vs. Reconstructed Image $(k=24)$.}
+        \label{fig:reconstruction_k24}
+    \end{figure}
+
+    The eigenfaces visually represent the principal components of variation
+    within the face dataset. The reconstructed images demonstrate that even with
+    a significant reduction in dimensionality, the original faces can be
+    reconstructed with high fidelity, confirming the ability of Eigenfaces to capture
+    meaningful features.
+
+    This project successfully demonstrated the application of Eigenfaces, based
+    on Singular Value Decomposition, for compact representation and recognition of
+    facial images. The high accuracy achieved with reduced dimensionality ($k=12$
+    and $k=24$) confirms that Eigenfaces effectively address the curse of
+    dimensionality and computational challenges in face recognition. The ability
+    to reconstruct images with high fidelity further validates the method's effectiveness
+    in preserving essential information.
+
+    For future work, it is recommended to:
+    \begin{itemize}
+        \item Explore the impact of different $k$ values on accuracy and reconstruction
+            quality more extensively.
+
+        \item Investigate other classification algorithms beyond nearest neighbor
+            to potentially improve recognition performance.
+
+        \item Test the robustness of the Eigenfaces method on more diverse datasets
+            with varying lighting conditions, poses, and expressions.
+    \end{itemize}
+\end{document}
